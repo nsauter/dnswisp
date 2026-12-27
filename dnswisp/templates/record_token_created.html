@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Record token created · dnswisp{% endblock %}
+{% block breadcrumb %}<a href="{{ url_for('hosts') }}">DNS</a><span class="sep">/</span><a href="{{ url_for('record_tokens', record_id=record.id) }}">{{ record.name }}</a><span class="sep">/</span>New token{% endblock %}
+{% block content %}
+<div class="token-page">
+<div class="page-head">
+  <div class="titles">
+    <h1>Record token created</h1>
+    <p class="subtitle">Copy the secret into the client that updates this record. It is shown only once and cannot be recovered.</p>
+  </div>
+</div>
+<p class="callout callout-warning">Leaving this page discards the secret. If you lose it, rotate the token to get a new one.</p>
+<div class="card mt-20">
+  <div class="card-head"><h2>Credentials</h2></div>
+  <dl class="dl">
+    <dt>Record</dt><dd><span class="mono">{{ record.name }} {{ record.rtype }}</span></dd>
+    <dt>Token ID (username)</dt><dd><span class="mono" id="token-id">{{ token_id }}</span></dd>
+    <dt>Secret (password)</dt>
+    <dd><div class="copy-row"><span class="secret" id="token-secret">{{ secret }}</span><button type="button" class="btn btn-sm" data-copy="#token-secret">Copy</button></div></dd>
+  </dl>
+</div>
+<div class="card">
+  <div class="card-head"><h2>Record update</h2><span class="small muted">JSON</span></div>
+  <div class="copy-row">
+    <pre class="code-block"><code id="record-curl">curl -fsS -X POST '{{ update_base_url }}/api/v1/record' \
+  -H 'Authorization: Bearer {{ token_id }}.{{ secret }}' \
+  -H 'Content-Type: application/json' \
+  -d '{"values":[{% for value in record.values %}{{ value|tojson }}{% if not loop.last %},{% endif %}{% endfor %}]}'</code></pre>
+    <button type="button" class="btn btn-sm" data-copy="#record-curl">Copy</button>
+  </div>
+  <p class="hint mt-14">The token can replace only the values of <span class="mono">{{ record.name }} {{ record.rtype }}</span>. Name, type and TTL stay fixed.</p>
+</div>
+<div class="form-actions mt-24">
+  <a class="btn btn-primary" href="{{ url_for('record_tokens', record_id=record.id) }}">Done</a>
+  <a class="btn btn-ghost" href="{{ url_for('hosts') }}">Back to DNS</a>
+</div>
+</div>
+{% endblock %}

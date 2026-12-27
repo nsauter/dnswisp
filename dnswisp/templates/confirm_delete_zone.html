@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Delete zone · dnswisp{% endblock %}
+{% block breadcrumb %}<a href="{{ url_for('zones') }}">Zones</a><span class="sep">/</span><a href="{{ url_for('zone_edit', zone_id=zone.id) }}">{{ zone.name }}</a><span class="sep">/</span>Delete{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div class="titles">
+    <h1>Delete {{ zone.name }}</h1>
+    <p class="subtitle">{% if zone.host_count %}This zone contains {{ zone.host_count }} DNS entries. Deleting it removes every entry and token inside it.{% else %}This zone is empty. Deleting it removes its SOA and NS records.{% endif %}</p>
+  </div>
+</div>
+<div class="card">
+  {% if zone.host_count %}
+  <p class="callout callout-danger small mb-20">Type the zone name to confirm. Resolvers will start returning SERVFAIL or NXDOMAIN for these names once the delegation is gone.</p>
+  <form method="post" action="{{ url_for('zone_delete', zone_id=zone.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="field">
+      <label for="confirm">Type <span class="mono">{{ zone.name }}</span> to confirm</label>
+      <input id="confirm" name="confirm" type="text" required autocomplete="off" spellcheck="false" class="mono">
+    </div>
+    <div class="form-actions mt-20">
+      <button type="submit" class="btn btn-danger">Delete zone and all hosts</button>
+      <a class="btn btn-ghost" href="{{ url_for('zones') }}">Cancel</a>
+    </div>
+  </form>
+  {% else %}
+  <form method="post" action="{{ url_for('zone_delete', zone_id=zone.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="field checkbox-field">
+      <input type="checkbox" name="confirm" value="yes" required class="checkbox-input">
+      <span class="small">I understand that this zone is removed from this server.</span>
+    </label>
+    <div class="form-actions mt-20">
+      <button type="submit" class="btn btn-danger">Delete zone</button>
+      <a class="btn btn-ghost" href="{{ url_for('zones') }}">Cancel</a>
+    </div>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

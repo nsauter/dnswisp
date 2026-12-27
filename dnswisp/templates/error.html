@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ status }} · dnswisp{% endblock %}
+{% block content %}
+<div class="empty mt-40">
+  <p class="small muted">Error {{ status }}</p>
+  <h1 class="error-title">{{ message }}</h1>
+  <p>Nothing was changed. You can go back and try again.</p>
+  {% if signed_in %}
+  <a class="btn" href="{{ url_for('hosts') }}">Back to hosts</a>
+  {% else %}
+  <a class="btn" href="{{ url_for('login') }}">Sign in</a>
+  {% endif %}
+</div>
+{% endblock %}

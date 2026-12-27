@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Users · dnswisp{% endblock %}
+{% block breadcrumb %}Users{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div class="titles">
+    <h1>Users</h1>
+    <p class="subtitle">Administrators manage everything. Zone administrators manage hosts, records and tokens only inside the zones assigned to them.</p>
+  </div>
+  <a class="btn btn-primary" href="{{ url_for('user_new') }}">New user</a>
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th scope="col">User</th>
+          <th scope="col">Role</th>
+          <th scope="col">Zones</th>
+          <th scope="col">Created</th>
+          <th scope="col"><span class="vh">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for user in users %}
+        <tr>
+          <td data-label="User" class="row-title">
+            <span class="user-cell">
+              <span class="avatar avatar-sm" aria-hidden="true">{{ user.username[:2]|upper }}</span>
+              <span class="mono">{{ user.username }}</span>
+              {% if current_user and user.id == current_user.id %}<span class="muted small">(you)</span>{% endif %}
+            </span>
+          </td>
+          <td data-label="Role">
+            {% if user.role == 'admin' %}
+            <span class="badge badge-active">Administrator</span>
+            {% else %}
+            <span class="badge badge-role">Zone administrator</span>
+            {% endif %}
+          </td>
+          <td data-label="Zones">
+            {% if user.role == 'admin' %}
+            <span class="muted small">All zones</span>
+            {% elif user.zone_ids %}
+            <span class="zone-chips">
+              {% for zone_id in user.zone_ids|sort %}
+              <span class="zone-chip">{{ zone_names.get(zone_id, 'zone ' ~ zone_id) }}</span>
+              {% endfor %}
+            </span>
+            {% else %}
+            <span class="muted small">none</span>
+            {% endif %}
+          </td>
+          <td data-label="Created"><span title="{{ user.created_at|epoch }}">{{ user.created_at|relative }}</span></td>
+          <td data-label="Actions" class="cell-actions">
+            <div class="actions">
+              <a class="btn btn-sm" href="{{ url_for('user_edit', user_id=user.id) }}">Edit</a>
+              <a class="btn btn-sm" href="{{ url_for('user_password', user_id=user.id) }}">Password</a>
+              {% if not current_user or user.id != current_user.id %}
+              <a class="btn btn-sm btn-ghost" href="{{ url_for('user_confirm_delete', user_id=user.id) }}">Delete</a>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Records · {{ zone.name }} · dnswisp{% endblock %}
+{% block breadcrumb %}<a href="{{ url_for('zones') }}">Zones</a><span class="sep">/</span>{{ zone.name }}<span class="sep">/</span>Records{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div class="titles">
+    <h1>{{ zone.name }}</h1>
+    <p class="subtitle">Static DNS records for this zone. Dynamic host A/AAAA records are managed under DNS.</p>
+  </div>
+  <div class="actions">
+    <a class="btn" href="{{ url_for('hosts', zone=zone.id) }}">DNS</a>
+    {% if is_admin %}<a class="btn" href="{{ url_for('zone_edit', zone_id=zone.id) }}">Zone settings</a>{% endif %}
+    <a class="btn btn-primary" href="{{ url_for('record_new', zone_id=zone.id) }}">New record</a>
+  </div>
+</div>
+
+{% if not records %}
+<div class="empty">
+  <h2>No static records</h2>
+  <p>Add TXT, MX, CNAME, SRV, CAA or fixed A/AAAA records. Names that belong to a dynamic host can still carry TXT, MX, SRV or CAA data.</p>
+  <a class="btn btn-primary" href="{{ url_for('record_new', zone_id=zone.id) }}">Create the first record</a>
+</div>
+{% else %}
+<p class="result-count">{{ records|length }} record{% if records|length != 1 %}s{% endif %}</p>
+<div class="card">
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th scope="col">Name</th>
+          <th scope="col">Type</th>
+          <th scope="col">TTL</th>
+          <th scope="col">Values</th>
+          <th scope="col"><span class="vh">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for record in records %}
+        <tr>
+          <td data-label="Name" class="row-title"><a class="mono" href="{{ url_for('record_edit', record_id=record.id) }}">{{ record.name }}</a></td>
+          <td data-label="Type"><span class="badge">{{ record.rtype }}</span></td>
+          <td data-label="TTL"><span class="mono">{{ record.ttl }}s</span></td>
+          <td data-label="Values"><span class="mono record-values">{% for value in record.values %}{{ value }}{% if not loop.last %}<br>{% endif %}{% endfor %}</span></td>
+          <td data-label="Actions" class="cell-actions">
+            <div class="actions">
+              <a class="btn btn-sm" href="{{ url_for('record_tokens', record_id=record.id) }}">Tokens</a>
+              <a class="btn btn-sm" href="{{ url_for('record_edit', record_id=record.id) }}">Edit</a>
+              <a class="btn btn-sm btn-ghost" href="{{ url_for('record_confirm_delete', record_id=record.id) }}">Delete</a>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+<div class="callout small mt-18">
+  <span>One value per line. Relative targets are resolved against the zone apex. TXT values are quoted automatically unless you supply quoted strings yourself.</span>
+  <span>CNAME cannot coexist with other data at the same name or at the zone apex. Static A/AAAA records cannot share a name with a dynamic host.</span>
+</div>
+{% endblock %}

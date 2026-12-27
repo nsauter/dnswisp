@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Tokens · {{ target_name }} · dnswisp{% endblock %}
+{% block breadcrumb %}<a href="{{ url_for('hosts') }}">DNS</a><span class="sep">/</span><a href="{{ target_edit_url }}">{{ target_name }}</a><span class="sep">/</span>Tokens{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div class="titles">
+    <h1>Tokens for <span class="mono">{{ target_name }}</span></h1>
+    <p class="subtitle">{% if target_kind == 'host' %}Each token can only update this hostname. Use one token per device so you can revoke devices individually.{% else %}Each token can only replace the values of this record. Use one token per client so you can revoke clients individually.{% endif %}</p>
+  </div>
+  {% if active < limit %}
+  <form method="post" action="{{ create_url }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="btn btn-primary">Create token</button>
+  </form>
+  {% endif %}
+</div>
+
+{% if active >= limit %}
+<p class="callout small">This target already has {{ active }} of {{ limit }} active tokens. Revoke one before creating another.</p>
+{% endif %}
+
+{% if not tokens %}
+<div class="empty">
+  <h2>No tokens yet</h2>
+  <p>Create a token to get a username, a secret and a ready-to-paste update command for this {{ 'host' if target_kind == 'host' else 'record' }}.</p>
+  <form method="post" action="{{ create_url }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="btn btn-primary">Create token</button>
+  </form>
+</div>
+{% else %}
+<div class="card">
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th scope="col">Token ID</th>
+          <th scope="col">Created</th>
+          <th scope="col">Last used</th>
+          <th scope="col">Status</th>
+          <th scope="col"><span class="vh">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for token in tokens %}
+        <tr>
+          <td data-label="Token ID"><span class="mono">{{ token.id }}</span></td>
+          <td data-label="Created"><span title="{{ token.created_at|epoch }}">{{ token.created_at|relative }}</span></td>
+          <td data-label="Last used">{% if token.last_used_at %}<span title="{{ token.last_used_at|epoch }}">{{ token.last_used_at|relative }}</span>{% else %}<span class="muted">never</span>{% endif %}</td>
+          <td data-label="Status">{% if token.revoked_at %}<span class="badge badge-revoked">revoked {{ token.revoked_at|relative }}</span>{% else %}<span class="badge badge-active">active</span>{% endif %}</td>
+          <td data-label="Actions" class="cell-actions">
+            {% if not token.revoked_at %}
+            <div class="actions">
+              <form method="post" action="{{ url_for('token_rotate', token_id=token.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-sm">Rotate</button>
+              </form>
+              <form method="post" action="{{ url_for('token_revoke', token_id=token.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-sm btn-ghost">Delete</button>
+              </form>
+            </div>
+            {% else %}
+            <span class="small muted">No actions</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+<div class="callout small mt-18">
+  <span>Secrets are never stored. Only a SHA-256 digest remains, so a lost secret can only be replaced by rotating the token.</span>
+</div>
+{% endif %}
+{% endblock %}

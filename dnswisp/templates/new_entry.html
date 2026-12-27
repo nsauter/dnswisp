@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}New DNS entry · dnswisp{% endblock %}
+{% block breadcrumb %}<a href="{{ url_for('hosts') }}">DNS</a><span class="sep">/</span>New{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div class="titles">
+    <h1>New DNS entry</h1>
+    <p class="subtitle">Choose a type and enter its values. A token is optional; it enables automatic updates for exactly this target.</p>
+  </div>
+</div>
+
+{% if not zones %}
+<div class="empty">
+  <h2>No zones assigned</h2>
+  <p>Create or assign a zone before adding DNS entries.</p>
+  {% if is_admin %}<a class="btn btn-primary" href="{{ url_for('zone_new') }}">Create a zone</a>{% endif %}
+</div>
+{% else %}
+<div class="card">
+  {% if errors.form %}<p class="flash flash-error mb-18" role="alert">{{ errors.form }}</p>{% endif %}
+  <div class="type-picker" aria-label="Record type">
+    {% for rtype in record_types %}
+    <a class="chip{% if values.rtype == rtype %} chip-active{% endif %}" href="{{ url_for('new_entry', rtype=rtype, zone=values.zone_id or none) }}">{{ rtype }}</a>
+    {% endfor %}
+  </div>
+  {% if errors.rtype %}<p class="error-text mb-18">{{ errors.rtype }}</p>{% endif %}
+
+  <form class="form" method="post" action="{{ url_for('new_entry_create') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="rtype" value="{{ values.rtype }}">
+    <div class="grid-3">
+      <div class="field{% if errors.zone_id %} invalid{% endif %}">
+        <label for="zone_id">Zone</label>
+        <select id="zone_id" name="zone_id"{% if errors.zone_id %} aria-invalid="true" aria-describedby="zone-error"{% endif %}>
+          {% for zone in zones %}
+          <option value="{{ zone.id }}"{% if values.zone_id == zone.id|string %} selected{% endif %}>{{ zone.name }}</option>
+          {% endfor %}
+        </select>
+        {% if errors.zone_id %}<p class="error-text" id="zone-error">{{ errors.zone_id }}</p>{% endif %}
+      </div>
+      <div class="field{% if errors.name %} invalid{% endif %}">
+        <label for="name">Name</label>
+        <input id="name" name="name" type="text" value="{{ values.name }}" required autocomplete="off" spellcheck="false" class="mono"{% if errors.name %} aria-invalid="true" aria-describedby="name-error"{% endif %}>
+        {% if errors.name %}<p class="error-text" id="name-error">{{ errors.name }}</p>{% else %}<p class="hint">Label or <span class="mono">@</span> for the apex. Dynamic A/AAAA needs a non-apex label.</p>{% endif %}
+      </div>
+      <div class="field{% if errors.ttl %} invalid{% endif %}">
+        <label for="ttl">TTL in seconds</label>
+        <input id="ttl" name="ttl" type="number" min="30" max="86400" step="1" value="{{ values.ttl }}" required inputmode="numeric"{% if errors.ttl %} aria-invalid="true" aria-describedby="ttl-error"{% endif %}>
+        {% if errors.ttl %}<p class="error-text" id="ttl-error">{{ errors.ttl }}</p>{% else %}<p class="hint">Between 30 and 86400 seconds.</p>{% endif %}
+      </div>
+    </div>
+
+    {% if values.rtype in ['A', 'AAAA'] %}
+    <div class="field{% if errors.get('values') %} invalid{% endif %}">
+      <label>{{ {'A': 'IPv4 addresses', 'AAAA': 'IPv6 addresses'}[values.rtype] }}</label>
+      <div class="ip-list" data-ip-list>
+        <div class="ip-rows" data-ip-rows>
+          {% set current_values = values.get('values', '').splitlines() %}
+          {% for value in (current_values if current_values else ['']) %}
+          <div class="ip-row">
+            <input name="values" type="text" value="{{ value }}" class="mono" inputmode="{{ 'decimal' if values.rtype == 'A' else 'text' }}" placeholder="{{ '192.0.2.42' if values.rtype == 'A' else '2001:db8::42' }}" autocomplete="off" spellcheck="false">
+            <button type="button" class="btn btn-ghost btn-sm" data-remove-ip>Remove</button>
+          </div>
+          {% endfor %}
+        </div>
+        <div><button type="button" class="btn btn-sm" data-add-ip>Add address</button></div>
+      </div>
+      {% if errors.get('values') %}<p class="error-text" id="values-error">{{ errors.get('values') }}</p>{% else %}<p class="hint">Optional for a token-backed A/AAAA host; static records need at least one address. Use one field per address.</p>{% endif %}
+    </div>
+    {% elif values.rtype == 'TXT' %}
+    <div class="field{% if errors.get('values') %} invalid{% endif %}">
+      <label for="values">Text values</label>
+      <textarea id="values" name="values" rows="6" required class="mono"{% if errors.get('values') %} aria-invalid="true" aria-describedby="values-error"{% endif %}>{{ values.get('values') }}</textarea>
+      {% if errors.get('values') %}<p class="error-text" id="values-error">{{ errors.get('values') }}</p>{% else %}<p class="hint">One value per line; text is quoted automatically unless you supply quoted strings.</p>{% endif %}
+    </div>
+    {% elif values.rtype == 'CNAME' %}
+    <div class="field{% if errors.get('values') %} invalid{% endif %}">
+      <label for="target">Target</label>
+      <input id="target" name="target" type="text" value="{{ values.target }}" required autocomplete="off" spellcheck="false" class="mono" placeholder="target.example.com">
+      {% if errors.get('values') %}<p class="error-text">{{ errors.get('values') }}</p>{% else %}<p class="hint">Hostname; relative names use the zone as origin.</p>{% endif %}
+    </div>
+    {% elif values.rtype == 'MX' %}
+    <div class="grid-2">
+      <div class="field{% if errors.get('values') %} invalid{% endif %}">
+        <label for="mx_priority">Priority</label>
+        <input id="mx_priority" name="mx_priority" type="number" min="0" max="65535" value="{{ values.mx_priority }}" required inputmode="numeric">
+      </div>
+      <div class="field{% if errors.get('values') %} invalid{% endif %}">
+        <label for="mx_host">Mail server</label>
+        <input id="mx_host" name="mx_host" type="text" value="{{ values.mx_host }}" required autocomplete="off" spellcheck="false" class="mono" placeholder="mail.example.com">
+      </div>
+    </div>
+    <div class="field{% if errors.get('values') %} invalid{% endif %}">
+      <label for="extra_values">Additional MX values <span class="muted">(optional)</span></label>
+      <textarea id="extra_values" name="extra_values" rows="3" class="mono" placeholder="20 mail2.example.com">{{ values.extra_values }}</textarea>
+      <p class="hint">One <span class="mono">priority host</span> per line.</p>
+      {% if errors.get('values') %}<p class="error-text">{{ errors.get('values') }}</p>{% endif %}
+    </div>
+    {% elif values.rtype == 'SRV' %}
+    <div class="grid-3">
+      <div class="field{% if errors.get('values') %} invalid{% endif %}"><label for="srv_priority">Priority</label><input id="srv_priority" name="srv_priority" type="number" min="0" max="65535" value="{{ values.srv_priority }}" required inputmode="numeric"></div>
+      <div class="field{% if errors.get('values') %} invalid{% endif %}"><label for="srv_weight">Weight</label><input id="srv_weight" name="srv_weight" type="number" min="0" max="65535" value="{{ values.srv_weight }}" required inputmode="numeric"></div>
+      <div class="field{% if errors.get('values') %} invalid{% endif %}"><label for="srv_port">Port</label><input id="srv_port" name="srv_port" type="number" min="0" max="65535" value="{{ values.srv_port }}" required inputmode="numeric"></div>
+    </div>
+    <div class="field{% if errors.get('values') %} invalid{% endif %}">
+      <label for="srv_target">Target</label>
+      <input id="srv_target" name="srv_target" type="text" value="{{ values.srv_target }}" required autocomplete="off" spellcheck="false" class="mono" placeholder="target.example.com">
+      {% if errors.get('values') %}<p class="error-text">{{ errors.get('values') }}</p>{% else %}<p class="hint">Hostname providing the service.</p>{% endif %}
+    </div>
+    <div class="field{% if errors.get('values') %} invalid{% endif %}">
+      <label for="extra_values">Additional SRV values <span class="muted">(optional)</span></label>
+      <textarea id="extra_values" name="extra_values" rows="3" class="mono" placeholder="10 5 443 target2.example.com">{{ values.extra_values }}</textarea>
+      <p class="hint">One <span class="mono">priority weight port target</span> per line.</p>
+    </div>
+    {% elif values.rtype == 'CAA' %}
+    <div class="grid-3">
+      <div class="field{% if errors.get('values') %} invalid{% endif %}"><label for="caa_flags">Flags</label><input id="caa_flags" name="caa_flags" type="number" min="0" max="255" value="{{ values.caa_flags }}" required inputmode="numeric"></div>
+      <div class="field{% if errors.get('values') %} invalid{% endif %}"><label for="caa_tag">Tag</label><input id="caa_tag" name="caa_tag" type="text" value="{{ values.caa_tag }}" required autocomplete="off" spellcheck="false" class="mono" placeholder="issue"></div>
+      <div class="field{% if errors.get('values') %} invalid{% endif %}"><label for="caa_value">Value</label><input id="caa_value" name="caa_value" type="text" value="{{ values.caa_value }}" required autocomplete="off" spellcheck="false" class="mono" placeholder="&quot;letsencrypt.org&quot;"></div>
+    </div>
+    <div class="field{% if errors.get('values') %} invalid{% endif %}">
+      <label for="extra_values">Additional CAA values <span class="muted">(optional)</span></label>
+      <textarea id="extra_values" name="extra_values" rows="3" class="mono" placeholder="0 issuewild &quot;letsencrypt.org&quot;">{{ values.extra_values }}</textarea>
+      <p class="hint">One <span class="mono">flags tag value</span> per line.</p>
+      {% if errors.get('values') %}<p class="error-text">{{ errors.get('values') }}</p>{% endif %}
+    </div>
+    {% endif %}
+
+    <div class="field checkbox-field">
+      <input id="create_token" name="create_token" type="checkbox" value="yes" class="checkbox-input"{% if values.create_token %} checked{% endif %}>
+      <label for="create_token" class="small">{% if values.rtype in ['A', 'AAAA'] %}Create a router/DynDNS2 update token{% else %}Create a JSON record update token{% endif %}</label>
+    </div>
+    <p class="hint">{% if values.rtype in ['A', 'AAAA'] %}With a token this becomes a dynamic A/AAAA host with router updates; without a token it is a static A/AAAA record.{% else %}The token may replace only this record's values through <span class="mono">POST /api/v1/record</span>.{% endif %}</p>
+
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">Create entry</button>
+      <a class="btn btn-ghost" href="{{ url_for('hosts') }}">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endif %}
+{% endblock %}

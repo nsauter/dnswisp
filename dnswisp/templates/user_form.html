@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}{{ 'New user' if mode == 'new' else 'Edit user' }} · dnswisp{% endblock %}
+{% block breadcrumb %}<a href="{{ url_for('users') }}">Users</a><span class="sep">/</span>{{ 'New user' if mode == 'new' else user.username }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div class="titles">
+    <h1>{{ 'New user' if mode == 'new' else 'Edit user' }}</h1>
+    <p class="subtitle">{% if mode == 'new' %}Create an account with a role and, for zone administrators, the zones it may manage.{% else %}Change the role or zone assignments. Passwords are changed separately.{% endif %}</p>
+  </div>
+</div>
+
+<div class="card">
+  {% if errors.form %}<p class="flash flash-error mb-18" role="alert">{{ errors.form }}</p>{% endif %}
+  <form class="form" method="post" action="{{ url_for('user_create') if mode == 'new' else url_for('user_update', user_id=user.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="field{% if errors.username %} invalid{% endif %}">
+      <label for="username">Username</label>
+      {% if mode == 'new' %}
+      <input id="username" name="username" type="text" value="{{ values.username }}" required autocomplete="off" spellcheck="false" class="mono"{% if errors.username %} aria-invalid="true" aria-describedby="username-error"{% endif %}>
+      <p class="hint">3–32 characters: lowercase letters, digits, dot, underscore or hyphen.</p>
+      {% else %}
+      <input id="username" type="text" value="{{ user.username }}" class="mono" disabled>
+      <p class="hint">Usernames are immutable.</p>
+      {% endif %}
+      {% if errors.username %}<p class="error-text" id="username-error">{{ errors.username }}</p>{% endif %}
+    </div>
+    <div class="field{% if errors.role %} invalid{% endif %}">
+      <label for="role">Role</label>
+      <select id="role" name="role" data-role-select>
+        {% for value, label in role_labels.items() %}
+        <option value="{{ value }}"{% if values.role == value %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      <p class="hint">Administrators manage zones, users and every host. Zone administrators only manage hosts, records and tokens in the zones below.</p>
+      {% if errors.role %}<p class="error-text">{{ errors.role }}</p>{% endif %}
+    </div>
+    <div class="field{% if errors.zone_ids %} invalid{% endif %}" data-zone-assignment>
+      <span class="field-label">Zones for zone administrators</span>
+      {% if zones %}
+      <div class="checkbox-grid">
+        {% for zone in zones %}
+        <label>
+          <input type="checkbox" name="zone_ids" value="{{ zone.id }}"{% if zone.id in selected_zone_ids %} checked{% endif %}>
+          <span class="mono">{{ zone.name }}</span>
+        </label>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="hint">No zones exist yet. Create a zone first if this user should be a zone administrator.</p>
+      {% endif %}
+      {% if errors.zone_ids %}<p class="error-text">{{ errors.zone_ids }}</p>{% else %}<p class="hint">Ignored for administrators, who always manage all zones.</p>{% endif %}
+    </div>
+    {% if mode == 'new' %}
+    <div class="grid-2">
+      <div class="field{% if errors.password %} invalid{% endif %}">
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="new-password" required{% if errors.password %} aria-invalid="true" aria-describedby="password-error"{% endif %}>
+        {% if errors.password %}<p class="error-text" id="password-error">{{ errors.password }}</p>{% else %}<p class="hint">At least 12 characters. Long passphrases are welcome.</p>{% endif %}
+      </div>
+      <div class="field{% if errors.password2 %} invalid{% endif %}">
+        <label for="password2">Repeat password</label>
+        <input id="password2" name="password2" type="password" autocomplete="new-password" required{% if errors.password2 %} aria-invalid="true" aria-describedby="password2-error"{% endif %}>
+        {% if errors.password2 %}<p class="error-text" id="password2-error">{{ errors.password2 }}</p>{% endif %}
+      </div>
+    </div>
+    {% endif %}
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">{{ 'Create user' if mode == 'new' else 'Save changes' }}</button>
+      <a class="btn btn-ghost" href="{{ url_for('users') }}">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}{{ 'New zone' if mode == 'new' else 'Edit zone' }} · dnswisp{% endblock %}
+{% block breadcrumb %}<a href="{{ url_for('zones') }}">Zones</a><span class="sep">/</span>{{ 'New zone' if mode == 'new' else zone.name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div class="titles">
+    <h1>{{ 'New zone' if mode == 'new' else 'Edit zone' }}</h1>
+    <p class="subtitle">{% if mode == 'new' %}The zone name cannot be changed later; create a new zone and move hosts if you need a different apex.{% else %}Changes bump the zone serial so resolvers pick up the new SOA.{% endif %}</p>
+  </div>
+</div>
+
+<div class="card">
+  {% if errors.form %}<p class="flash flash-error mb-18" role="alert">{{ errors.form }}</p>{% endif %}
+  <form class="form" method="post" action="{{ url_for('zone_create') if mode == 'new' else url_for('zone_update', zone_id=zone.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="field{% if errors.name %} invalid{% endif %}">
+      <label for="name">Zone name</label>
+      {% if mode == 'new' %}
+      <input id="name" name="name" type="text" value="{{ values.name }}" required autocomplete="off" spellcheck="false" placeholder="dyn.example.com" class="mono"{% if errors.name %} aria-invalid="true" aria-describedby="name-error"{% endif %}>
+      <p class="hint">Lowercase ASCII A-labels only. At least two labels, no trailing dot.</p>
+      {% else %}
+      <input id="name" type="text" value="{{ zone.name }}" class="mono" disabled aria-describedby="name-hint">
+      <p class="hint" id="name-hint">Zone names are immutable in this version.</p>
+      {% endif %}
+      {% if errors.name %}<p class="error-text" id="name-error">{{ errors.name }}</p>{% endif %}
+    </div>
+    <div class="field{% if errors.ns %} invalid{% endif %}">
+      <label for="ns">Authoritative nameservers</label>
+      <textarea id="ns" name="ns" required spellcheck="false" placeholder="ns1.example.net&#10;ns2.example.net"{% if errors.ns %} aria-invalid="true" aria-describedby="ns-error"{% endif %}>{{ values.ns }}</textarea>
+      {% if errors.ns %}
+      <p class="error-text" id="ns-error">{{ errors.ns }}</p>
+      {% else %}
+      <p class="hint">One fully qualified name per line, 1–8 entries. These must match the NS records at your registrar.</p>
+      {% endif %}
+    </div>
+    <div class="grid-2">
+      <div class="field{% if errors.soa_mname %} invalid{% endif %}">
+        <label for="soa_mname">SOA primary nameserver <span class="muted">(optional)</span></label>
+        <input id="soa_mname" name="soa_mname" type="text" value="{{ values.soa_mname }}" placeholder="ns1.example.net" class="mono" spellcheck="false">
+        <p class="hint">Defaults to the first nameserver.</p>
+      </div>
+      <div class="field{% if errors.soa_rname %} invalid{% endif %}">
+        <label for="soa_rname">SOA contact <span class="muted">(optional)</span></label>
+        <input id="soa_rname" name="soa_rname" type="text" value="{{ values.soa_rname }}" placeholder="hostmaster.{{ values.name or 'dyn.example.com' }}" class="mono" spellcheck="false">
+        <p class="hint">Administrator mailbox written as a DNS name.</p>
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="field{% if errors.default_ttl %} invalid{% endif %}">
+        <label for="default_ttl">Default TTL in seconds</label>
+        <input id="default_ttl" name="default_ttl" type="number" min="30" max="86400" value="{{ values.default_ttl }}" inputmode="numeric">
+        <p class="hint">Used for NS records and as the default for new hosts.</p>
+      </div>
+      <div class="field{% if errors.negative_ttl %} invalid{% endif %}">
+        <label for="negative_ttl">Negative TTL in seconds</label>
+        <input id="negative_ttl" name="negative_ttl" type="number" min="30" max="3600" value="{{ values.negative_ttl }}" inputmode="numeric">
+        <p class="hint">How long NXDOMAIN and NODATA answers may be cached.</p>
+      </div>
+    </div>
+    <details class="disclosure">
+      <summary>SOA timers</summary>
+      <div class="grid-2 mt-8">
+        <div class="field{% if errors.refresh %} invalid{% endif %}">
+          <label for="refresh">Refresh</label>
+          <input id="refresh" name="refresh" type="number" min="60" max="2419200" value="{{ values.refresh }}" inputmode="numeric">
+        </div>
+        <div class="field{% if errors.retry %} invalid{% endif %}">
+          <label for="retry">Retry</label>
+          <input id="retry" name="retry" type="number" min="60" max="2419200" value="{{ values.retry }}" inputmode="numeric">
+        </div>
+        <div class="field{% if errors.expire %} invalid{% endif %}">
+          <label for="expire">Expire</label>
+          <input id="expire" name="expire" type="number" min="300" max="6048000" value="{{ values.expire }}" inputmode="numeric">
+        </div>
+      </div>
+      <p class="hint mt-8">Defaults suit a small authoritative server. They matter only to secondaries.</p>
+    </details>
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">{{ 'Create zone' if mode == 'new' else 'Save changes' }}</button>
+      <a class="btn btn-ghost" href="{{ url_for('zones') }}">Cancel</a>
+    </div>
+  </form>
+</div>
+
+{% if mode == 'edit' %}
+<div class="danger-zone">
+  <h2>Delete this zone</h2>
+  <p class="small muted">Deleting {{ zone.name }} removes its SOA/NS records and all {{ zone.host_count }} DNS entries with their tokens.</p>
+  <a class="btn btn-sm btn-danger" href="{{ url_for('zone_confirm_delete', zone_id=zone.id) }}">Delete zone…</a>
+</div>
+{% endif %}
+{% endblock %}

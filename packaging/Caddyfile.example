@@ -1,0 +1,75 @@
+# Expose only the four update paths over HTTPS and deny everything else.
+# Replace dyn.example.com and adjust the loopback port.
+#
+# The dnswisp update app trusts exactly one proxy hop from 127.0.0.1 and
+# expects X-Forwarded-Proto and X-Forwarded-For from it.  Caddy overwrites
+# client-supplied forwarding headers; the explicit header_up lines pin one hop.
+#
+# Access logging is disabled on purpose: Caddy's default log line contains the
+# query string, which can include router parameters.  Use the application's
+# own safe access log instead.
+
+dyn.example.com {
+	encode zstd gzip
+
+	@nic {
+		method GET
+		path /nic/update
+	}
+	@json {
+		method POST
+		path /api/v1/update
+	}
+	@record {
+		method POST
+		path /api/v1/record
+	}
+	@status {
+		method GET
+		path /api/v1/status
+	}
+
+	handle @nic {
+		reverse_proxy 127.0.0.1:8081 {
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Forwarded-Proto {scheme}
+			header_up -Forwarded
+		}
+	}
+
+	handle @json {
+		reverse_proxy 127.0.0.1:8081 {
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Forwarded-Proto {scheme}
+			header_up -Forwarded
+		}
+	}
+
+	handle @record {
+		reverse_proxy 127.0.0.1:8081 {
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Forwarded-Proto {scheme}
+			header_up -Forwarded
+		}
+	}
+
+	handle @status {
+		reverse_proxy 127.0.0.1:8081 {
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Forwarded-Proto {scheme}
+			header_up -Forwarded
+		}
+	}
+
+	respond 404
+
+	log {
+		output discard
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+	}
+}

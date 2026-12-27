@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Activity · dnswisp{% endblock %}
+{% block breadcrumb %}Activity{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div class="titles">
+    <h1>Activity</h1>
+    <p class="subtitle">A bounded history of administrative changes and DNS-visible updates. Secrets are never recorded.</p>
+  </div>
+  <span class="page-meta">{{ total }} entr{{ 'y' if total == 1 else 'ies' }}</span>
+</div>
+
+{% if not entries %}
+<div class="empty">
+  <h2>Nothing recorded yet</h2>
+  <p>The first login, zone, host, token or address change will appear here.</p>
+</div>
+{% else %}
+<div class="card">
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th scope="col">When</th>
+          <th scope="col">Actor</th>
+          <th scope="col">Action</th>
+          <th scope="col">Detail</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for entry in entries %}
+        <tr>
+          <td data-label="When"><span title="{{ entry.ts|epoch }}">{{ entry.ts|relative }}</span></td>
+          <td data-label="Actor"><span class="mono">{{ entry.actor }}</span></td>
+          <td data-label="Action"><span class="mono">{{ entry.action }}</span></td>
+          <td data-label="Detail"><span class="mono">{{ entry.detail }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <nav class="pagination" aria-label="Activity pages">
+    {% if page > 1 %}<a class="btn btn-sm" href="{{ url_for('activity', page=page-1) }}">Newer</a>{% endif %}
+    <span>Page {{ page }} of {{ pages }}</span>
+    {% if page < pages %}<a class="btn btn-sm" href="{{ url_for('activity', page=page+1) }}">Older</a>{% endif %}
+  </nav>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,72 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: build (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            requirements.lock
+            requirements-dev.lock
+      - name: Install locked dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.lock -r requirements-dev.lock
+          pip install --no-deps -e .
+      - name: Tests must pass before packaging
+        run: pytest -q
+      - name: Build one-file executable
+        run: pyinstaller --clean --noconfirm packaging/dnswisp.spec
+      - name: Verify and checksum
+        run: |
+          test "$(./dist/dnswisp --version)" = "dnswisp ${GITHUB_REF_NAME#v}"
+          bash packaging/smoke.sh dist/dnswisp
+          mv dist/dnswisp dist/dnswisp-linux-${{ matrix.arch }}
+          cd dist
+          sha256sum dnswisp-linux-${{ matrix.arch }} > dnswisp-linux-${{ matrix.arch }}.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dnswisp-linux-${{ matrix.arch }}
+          path: |
+            dist/dnswisp-linux-${{ matrix.arch }}
+            dist/dnswisp-linux-${{ matrix.arch }}.sha256
+          if-no-files-found: error
+
+  publish:
+    name: publish release
+    runs-on: ubuntu-24.04
+    needs: build
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Verify checksums
+        run: |
+          cd artifacts
+          for file in *.sha256; do sha256sum -c "$file"; done
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            artifacts/dnswisp-linux-*
+          fail_on_unmatched_files: true

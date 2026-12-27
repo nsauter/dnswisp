@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Sign in · dnswisp{% endblock %}
+{% block content %}
+<div class="login-brand">
+  <span class="brand login-brand-mark">dnswisp<span class="dot">.</span></span>
+</div>
+<div class="login-card">
+  <div>
+    <h1 class="login-title">Sign in</h1>
+    <p class="subtitle login-subtitle">Administrator access to hosts, zones and users.</p>
+  </div>
+  {% if error %}
+  <p class="flash flash-error" role="alert">{{ error }}</p>
+  {% endif %}
+  <form class="form" method="post" action="{{ url_for('login_submit') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="field">
+      <label for="username">Username</label>
+      <input id="username" name="username" type="text" value="{{ username }}" autocomplete="username" required autofocus spellcheck="false" class="mono">
+    </div>
+    <div class="field">
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required spellcheck="false">
+    </div>
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">Sign in</button>
+    </div>
+  </form>
+</div>
+<p class="small muted login-hint">Password resets happen on the server: <span class="mono">dnswisp admin reset-password USERNAME</span></p>
+{% endblock %}

@@ -1,0 +1,62 @@
+# dnswisp configuration example.
+# Copy to /etc/dnswisp/config.toml (mode 0600) and adjust.
+# Unknown keys are rejected at startup; every value below is validated.
+
+[server]
+# Absolute path; created with mode 0700 by `dnswisp init`.
+data_dir = "/var/lib/dnswisp"
+# Bounded storage. Defaults are shown; keep them unless you have a reason.
+audit_max_rows = 5000
+max_zones = 50
+max_hosts = 5000
+max_tokens_per_host = 10
+
+[dns]
+# UDP and TCP bind on the same port. IPv6 sockets are v6-only, so the two
+# wildcard binds below do not conflict. Use ["0.0.0.0"] for IPv4 only.
+listen = ["0.0.0.0", "::"]
+port = 53
+# Advertised EDNS0 payload and hard cap for UDP answers (512-4096).
+udp_max_payload = 1232
+max_tcp_connections = 64
+tcp_timeout_seconds = 5
+# Exact IP addresses allowed to transfer whole zones over TCP (AXFR).
+# Empty means every transfer is refused. There is no TSIG; only allow the
+# addresses of your secondaries and keep the network path trustworthy.
+axfr_allow = []
+
+[admin]
+# Keep this on loopback and use an SSH tunnel for remote access.
+bind = "127.0.0.1"
+port = 8080
+# Exact Host authorities. Include the port unless it is the default for the
+# scheme. Wildcards and suffix matching are never accepted.
+allowed_hosts = ["127.0.0.1:8080", "localhost:8080"]
+# A non-loopback admin bind additionally requires HTTPS through a trusted proxy.
+allow_non_loopback = false
+require_https = false
+# Exact reverse-proxy addresses allowed to supply X-Forwarded-For/Proto.
+# One hop. Required when require_https = true or the bind is non-loopback.
+trusted_proxy_ips = []
+session_lifetime_hours = 8
+
+[update]
+# Public update backend; expose it only through the TLS reverse proxy.
+bind = "127.0.0.1"
+port = 8081
+# Fail closed unless the trusted proxy reports https. Disable only for
+# deliberate loopback development.
+require_https = true
+# The proxy that terminates TLS (Caddy, nginx, ...). Exactly one hop.
+trusted_proxy_ips = ["127.0.0.1"]
+# The public authority the proxy forwards, e.g. ["dyn.example.com"].
+# The backend also sees its own loopback authority during local tests.
+allowed_hosts = ["localhost:8081", "127.0.0.1:8081"]
+# Never derive the address from headers of untrusted peers.
+allow_peer_ip_detection = false
+# Private/ULA addresses are rejected by default; enable for split-horizon DNS.
+allow_private_addresses = false
+# The update listener bind, source-IP detection and private/ULA opt-in can also
+# be changed by administrators under System -> Settings (stored in SQLite,
+# audited, effective immediately). A bind change is applied to the live
+# listener. TLS, port, proxy and Host-allowlist policy here remains restart-only.

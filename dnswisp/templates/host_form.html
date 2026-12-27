@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}{{ 'New DNS entry' if mode == 'new' else 'Edit DNS entry' }} · dnswisp{% endblock %}
+{% block breadcrumb %}<a href="{{ url_for('hosts') }}">DNS</a><span class="sep">/</span>{{ 'New DNS entry' if mode == 'new' else host.name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div class="titles">
+    <h1>{{ 'New DNS entry' if mode == 'new' else 'Edit DNS entry' }}</h1>
+    <p class="subtitle">{% if mode == 'new' %}Pick a zone and a label. The full name becomes label.zone.{% else %}Changes to the name, TTL or addresses bump the zone serial immediately.{% endif %}</p>
+  </div>
+</div>
+
+{% if not zones %}
+<div class="empty">
+  {% if is_admin %}
+  <h2>No zones yet</h2>
+  <p>Create a zone before adding hosts.</p>
+  <a class="btn btn-primary" href="{{ url_for('zone_new') }}">Create a zone</a>
+  {% else %}
+  <h2>No zones assigned</h2>
+  <p>An administrator has not assigned any zones to your account yet.</p>
+  {% endif %}
+</div>
+{% else %}
+<div class="card">
+  {% if errors.form %}<p class="flash flash-error mb-18" role="alert">{{ errors.form }}</p>{% endif %}
+  <form class="form" method="post" action="{{ url_for('host_create') if mode == 'new' else url_for('host_update', host_id=host.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="grid-2">
+      <div class="field{% if errors.label %} invalid{% endif %}">
+        <label for="label">Hostname label</label>
+        <input id="label" name="label" type="text" value="{{ values.label }}" required autocomplete="off" spellcheck="false" placeholder="home" class="mono"{% if errors.label %} aria-invalid="true" aria-describedby="label-error"{% endif %}>
+        {% if errors.label %}
+        <p class="error-text" id="label-error">{{ errors.label }}</p>
+        {% else %}
+        <p class="hint">Only the part before the zone, for example <span class="mono">home</span>.</p>
+        {% endif %}
+      </div>
+      <div class="field{% if errors.zone_id %} invalid{% endif %}">
+        <label for="zone_id">Zone</label>
+        <select id="zone_id" name="zone_id"{% if errors.zone_id %} aria-invalid="true" aria-describedby="zone-error"{% endif %}>
+          {% for zone in zones %}
+          <option value="{{ zone.id }}"{% if values.zone_id == zone.id|string %} selected{% endif %}>{{ zone.name }}</option>
+          {% endfor %}
+        </select>
+        {% if errors.zone_id %}
+        <p class="error-text" id="zone-error">{{ errors.zone_id }}</p>
+        {% else %}
+        <p class="hint">The zone must be delegated to this server.</p>
+        {% endif %}
+      </div>
+    </div>
+    <div class="field{% if errors.ttl %} invalid{% endif %}">
+      <label for="ttl">TTL in seconds</label>
+      <input id="ttl" name="ttl" type="number" min="30" max="86400" step="1" value="{{ values.ttl }}" required inputmode="numeric"{% if errors.ttl %} aria-invalid="true" aria-describedby="ttl-error"{% endif %}>
+      {% if errors.ttl %}
+      <p class="error-text" id="ttl-error">{{ errors.ttl }}</p>
+      {% else %}
+      <p class="hint">Between 30 and 86400 seconds. Cached resolvers keep old answers until it expires.</p>
+      {% endif %}
+    </div>
+    <div class="grid-2">
+      <div class="field{% if errors.ipv4 %} invalid{% endif %}">
+        <label for="ipv4">IPv4 address <span class="muted">(optional)</span></label>
+        <input id="ipv4" name="ipv4" type="text" value="{{ values.ipv4 }}" placeholder="192.0.2.42" inputmode="decimal" autocomplete="off" spellcheck="false"{% if errors.ipv4 %} aria-invalid="true" aria-describedby="ipv4-error"{% endif %}>
+        {% if errors.ipv4 %}<p class="error-text" id="ipv4-error">{{ errors.ipv4 }}</p>{% endif %}
+      </div>
+      <div class="field{% if errors.ipv6 %} invalid{% endif %}">
+        <label for="ipv6">IPv6 address <span class="muted">(optional)</span></label>
+        <input id="ipv6" name="ipv6" type="text" value="{{ values.ipv6 }}" placeholder="2001:db8::42" inputmode="text" autocomplete="off" spellcheck="false"{% if errors.ipv6 %} aria-invalid="true" aria-describedby="ipv6-error"{% endif %}>
+        {% if errors.ipv6 %}<p class="error-text" id="ipv6-error">{{ errors.ipv6 }}</p>{% endif %}
+      </div>
+    </div>
+    <p class="hint">Leave the address fields empty to let routers set them. Setting an address here is useful when moving a host before the client checks in.</p>
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">{{ 'Create entry' if mode == 'new' else 'Save changes' }}</button>
+      <a class="btn btn-ghost" href="{{ url_for('hosts') }}">Cancel</a>
+    </div>
+  </form>
+</div>
+
+{% if mode == 'edit' %}
+<div class="danger-zone">
+  <h2>Delete this entry</h2>
+  <p class="small muted">Deleting removes the name, both addresses and every token. Routers using it start failing immediately.</p>
+  <a class="btn btn-sm btn-danger" href="{{ url_for('host_confirm_delete', host_id=host.id) }}">Delete entry…</a>
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% block title %}DNS · dnswisp{% endblock %}
+{% block breadcrumb %}DNS{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div class="titles">
+    <h1>DNS</h1>
+    <p class="subtitle">Dynamic entries and static records in one view. A Dynamic marker appears only while an active token exists.</p>
+  </div>
+  {% if zones %}
+  <a class="btn btn-primary" href="{{ url_for('new_entry') }}">New</a>
+  {% endif %}
+</div>
+
+{% if not zones %}
+<div class="empty">
+  {% if is_admin %}
+  <h2>No zones yet</h2>
+  <p>A DNS entry lives inside a zone this server answers authoritatively. Create the delegated zone first.</p>
+  <a class="btn btn-primary" href="{{ url_for('zone_new') }}">Create a zone</a>
+  {% else %}
+  <h2>No zones assigned</h2>
+  <p>An administrator has not assigned any zones to your account yet.</p>
+  {% endif %}
+</div>
+{% else %}
+<div class="filter-chips" aria-label="Filter by zone">
+  <a class="chip{% if zone_filter is none %} chip-active{% endif %}" href="{{ url_for('hosts', q=query or none, updated=updated if updated != 'any' else none, source=source if source != 'any' else none) }}">All zones</a>
+  {% for zone in zones %}
+  <a class="chip{% if zone_filter == zone.id %} chip-active{% endif %}" href="{{ url_for('hosts', zone=zone.id, q=query or none, updated=updated if updated != 'any' else none, source=source if source != 'any' else none) }}">{{ zone.name }}</a>
+  {% endfor %}
+</div>
+<form class="filter-bar" method="get" action="{{ url_for('hosts') }}">
+  <div class="filter-field">
+    <label for="q">Name / value</label>
+    <input id="q" name="q" type="search" value="{{ query }}" placeholder="home.example.com, TXT, 192.0.2.42" class="mono" autocomplete="off" spellcheck="false">
+  </div>
+  <div class="filter-field">
+    <label for="zone">Zone</label>
+    <select id="zone" name="zone">
+      <option value="">All zones</option>
+      {% for zone in zones %}
+      <option value="{{ zone.id }}"{% if zone_filter == zone.id %} selected{% endif %}>{{ zone.name }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="filter-field">
+    <label for="source">Update</label>
+    <select id="source" name="source">
+      <option value="any"{% if source == 'any' %} selected{% endif %}>Any</option>
+      <option value="dynamic"{% if source == 'dynamic' %} selected{% endif %}>With token</option>
+      <option value="static"{% if source == 'static' %} selected{% endif %}>Without token</option>
+    </select>
+  </div>
+  <div class="filter-field">
+    <label for="updated">Last check-in</label>
+    <select id="updated" name="updated">
+      <option value="any"{% if updated == 'any' %} selected{% endif %}>Any time</option>
+      <option value="1d"{% if updated == '1d' %} selected{% endif %}>Last 24 hours</option>
+      <option value="7d"{% if updated == '7d' %} selected{% endif %}>Last 7 days</option>
+      <option value="30d"{% if updated == '30d' %} selected{% endif %}>Last 30 days</option>
+      <option value="never"{% if updated == 'never' %} selected{% endif %}>Never</option>
+      <option value="stale"{% if updated == 'stale' %} selected{% endif %}>Stale (7+ days or never)</option>
+    </select>
+  </div>
+  <div class="filter-actions">
+    <button type="submit" class="btn">Apply filters</button>
+    {% if query or zone_filter is not none or updated != 'any' or source != 'any' %}
+    <a class="btn btn-ghost" href="{{ url_for('hosts') }}">Reset</a>
+    {% endif %}
+  </div>
+</form>
+
+{% if not entries %}
+<div class="empty">
+  {% if query or zone_filter is not none or updated != 'any' or source != 'any' %}
+  <h2>No DNS entries match these filters</h2>
+  <p>Try a different zone, name, value, source or check-in window.</p>
+  <a class="btn" href="{{ url_for('hosts') }}">Clear filters</a>
+  {% else %}
+  <h2>No DNS entries yet</h2>
+  <p>Create a dynamic entry with a router token, or add a static TXT, MX, CNAME, SRV, CAA or A/AAAA record.</p>
+  <a class="btn btn-primary" href="{{ url_for('new_entry') }}">New</a>
+  {% endif %}
+</div>
+{% else %}
+<p class="result-count">{{ entries|length }} entr{% if entries|length == 1 %}y{% else %}ies{% endif %}</p>
+<div class="card">
+  <div class="table-wrap">
+    <table class="table dns-table">
+      <colgroup>
+        <col class="col-name">
+        <col class="col-type">
+        <col class="col-values">
+        <col class="col-checkin">
+        <col class="col-actions">
+      </colgroup>
+      <thead>
+        <tr>
+          <th scope="col">Name</th>
+          <th scope="col">Type</th>
+          <th scope="col">Values</th>
+          <th scope="col">Last check-in</th>
+          <th scope="col"><span class="vh">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for entry in entries %}
+        <tr>
+          <td data-label="Name" class="row-title">
+            {% if entry.host_id %}
+            <a class="mono" href="{{ url_for('host_edit', host_id=entry.host_id) }}">{{ entry.name }}</a>
+            {% else %}
+            <a class="mono" href="{{ url_for('record_edit', record_id=entry.record_id) }}">{{ entry.name }}</a>
+            {% endif %}
+            <span class="entry-meta">
+              <span class="muted small">{{ entry.ttl }}s TTL</span>
+              {% if entry.token_count %}<span class="dynamic-mark" title="Active token exists">Dynamic</span>{% endif %}
+            </span>
+          </td>
+          <td data-label="Type">
+            {% if entry.types %}
+            <span class="type-badges">{% for rtype in entry.types %}<span class="badge">{{ rtype }}</span>{% endfor %}</span>
+            {% else %}<span class="muted">—</span>{% endif %}
+          </td>
+          <td data-label="Values">
+            {% if entry.values %}
+            <span class="mono record-values">{% for value in entry.values %}{{ value }}{% if not loop.last %}<br>{% endif %}{% endfor %}</span>
+            {% else %}<span class="muted">—</span>{% endif %}
+          </td>
+          <td data-label="Last check-in">
+            {% if entry.host_id %}
+              {% if entry.last_checkin %}<span title="{{ entry.last_checkin|epoch }}">{{ entry.last_checkin|relative }}</span>{% else %}<span class="muted">never</span>{% endif %}
+            {% else %}<span class="muted">—</span>{% endif %}
+          </td>
+          <td data-label="Actions" class="cell-actions">
+            <div class="actions">
+              {% if entry.host_id %}
+              <a class="btn btn-sm" href="{{ url_for('host_edit', host_id=entry.host_id) }}">Edit</a>
+              <a class="btn btn-sm" href="{{ url_for('host_tokens', host_id=entry.host_id) }}">Tokens</a>
+              <a class="btn btn-sm btn-ghost" href="{{ url_for('host_confirm_delete', host_id=entry.host_id) }}">Delete</a>
+              {% else %}
+              <a class="btn btn-sm" href="{{ url_for('record_tokens', record_id=entry.record_id) }}">Tokens</a>
+              <a class="btn btn-sm" href="{{ url_for('record_edit', record_id=entry.record_id) }}">Edit</a>
+              <a class="btn btn-sm btn-ghost" href="{{ url_for('record_confirm_delete', record_id=entry.record_id) }}">Delete</a>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Info · dnswisp{% endblock %}
+{% block breadcrumb %}Info{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div class="titles">
+    <h1>Info</h1>
+    <p class="subtitle">Software, runtime and system details for this dnswisp instance. No telemetry and no outbound requests.</p>
+  </div>
+  <a class="btn btn-primary" href="{{ url_for('docs') }}">URL docs</a>
+</div>
+
+<div class="info-grid">
+  <section class="card info-card">
+    <h2>Software</h2>
+    <dl class="kv">
+      <dt>Name</dt><dd>dnswisp</dd>
+      <dt>Version</dt><dd class="mono">{{ app_version }}</dd>
+      <dt>Role</dt><dd>{{ role_label }}</dd>
+      <dt>Uptime</dt><dd>{% set days = uptime // 86400 %}{% set hours = (uptime % 86400) // 3600 %}{% set minutes = (uptime % 3600) // 60 %}{% if days %}{{ days }}d {% endif %}{{ hours }}h {{ minutes }}m</dd>
+    </dl>
+  </section>
+
+  <section class="card info-card">
+    <h2>Runtime</h2>
+    <dl class="kv">
+      <dt>Python</dt><dd class="mono">{{ python_version }}</dd>
+      <dt>Platform</dt><dd class="mono">{{ platform_name }}</dd>
+      {% if libc_version %}<dt>libc</dt><dd class="mono">{{ libc_version }}</dd>{% endif %}
+      <dt>Packaged</dt><dd>{{ 'standalone binary' if frozen else 'Python environment' }}</dd>
+    </dl>
+  </section>
+
+  {% if system %}
+  <section class="card info-card">
+    <h2>Listeners</h2>
+    <dl class="kv">
+      <dt>DNS</dt><dd class="mono">{{ system.dns_listeners }}</dd>
+      <dt>Admin</dt><dd class="mono">{{ system.admin_listener }}</dd>
+      <dt>Update</dt><dd class="mono">{{ system.update_listener }}</dd>
+      <dt>Update HTTPS</dt><dd>{{ 'required' if system.update_https else 'not enforced (reverse proxy expected)' }}</dd>
+    </dl>
+  </section>
+
+  <section class="card info-card">
+    <h2>Data</h2>
+    <dl class="kv">
+      <dt>Schema</dt><dd class="mono">v{{ stats.schema_version }}</dd>
+      <dt>Database</dt><dd class="mono">{{ stats.database_bytes|filesizeformat }} ({{ stats.database_bytes }} bytes)</dd>
+      <dt>Zones</dt><dd>{{ stats.zones }}</dd>
+      <dt>DNS entries</dt><dd>{{ stats.hosts }}</dd>
+      <dt>Records</dt><dd>{{ stats.records }}</dd>
+      <dt>Users</dt><dd>{{ stats.users }}</dd>
+      <dt>Tokens</dt><dd>{{ stats.tokens }}</dd>
+      <dt>Audit entries</dt><dd>{{ stats.audit }}</dd>
+    </dl>
+  </section>
+
+  <section class="card info-card">
+    <h2>Paths</h2>
+    <dl class="kv">
+      <dt>Config</dt><dd class="mono">{{ system.config_path }}</dd>
+      <dt>Data directory</dt><dd class="mono">{{ system.data_dir }}</dd>
+      <dt>Database file</dt><dd class="mono">{{ system.database_path }}</dd>
+    </dl>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

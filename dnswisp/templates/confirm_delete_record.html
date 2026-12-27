@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Delete record · dnswisp{% endblock %}
+{% block breadcrumb %}<a href="{{ url_for('zones') }}">Zones</a><span class="sep">/</span><a href="{{ url_for('records', zone_id=record.zone_id) }}">{{ record.zone }}</a><span class="sep">/</span>Delete record{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div class="titles">
+    <h1>Delete {{ record.name }} {{ record.rtype }}</h1>
+    <p class="subtitle">This removes the whole RRset. Cached answers remain until their TTL expires.</p>
+  </div>
+</div>
+<div class="card">
+  <dl class="dl">
+    <dt>Name</dt><dd class="mono">{{ record.name }}</dd>
+    <dt>Type</dt><dd class="mono">{{ record.rtype }}</dd>
+    <dt>TTL</dt><dd class="mono">{{ record.ttl }}s</dd>
+    <dt>Values</dt><dd class="mono">{{ record.values|join(' ') }}</dd>
+  </dl>
+  <form method="post" action="{{ url_for('record_delete', record_id=record.id) }}" class="mt-24">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="field checkbox-field">
+      <input type="checkbox" name="confirm" value="yes" required class="checkbox-input">
+      <span class="small">I understand that this record is deleted from the zone.</span>
+    </label>
+    <div class="form-actions mt-20">
+      <button type="submit" class="btn btn-danger">Delete record</button>
+      <a class="btn btn-ghost" href="{{ url_for('records', zone_id=record.zone_id) }}">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

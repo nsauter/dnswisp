@@ -1,0 +1,52 @@
+# Hardened systemd example for a pip-installed dnswisp.
+# Adjust paths and the user; do not run the service as root.
+#
+#   useradd --system --home /var/lib/dnswisp --shell /usr/sbin/nologin dnswisp
+#   install -d -o dnswisp -g dnswisp -m 0700 /var/lib/dnswisp
+#   install -d -o root -g dnswisp -m 0750 /etc/dnswisp
+#   install -o root -g dnswisp -m 0640 config.example.toml /etc/dnswisp/config.toml
+#
+# Port 53 is granted through CAP_NET_BIND_SERVICE only; the binary never needs
+# setuid root.  `dnswisp init` and `dnswisp admin create` are one-off commands
+# and must be run as the same user before starting the service.
+
+[Unit]
+Description=dnswisp authoritative Dynamic DNS
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=dnswisp
+Group=dnswisp
+UMask=0077
+ExecStart=/usr/local/bin/dnswisp --config /etc/dnswisp/config.toml serve
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=20
+
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+RestrictSUIDSGID=true
+LockPersonality=true
+SystemCallArchitectures=native
+ReadWritePaths=/var/lib/dnswisp
+StateDirectory=dnswisp
+StateDirectoryMode=0700
+ConfigurationDirectory=dnswisp
+ConfigurationDirectoryMode=0750
+
+[Install]
+WantedBy=multi-user.target

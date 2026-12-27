@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Delete DNS entry · dnswisp{% endblock %}
+{% block breadcrumb %}<a href="{{ url_for('hosts') }}">DNS</a><span class="sep">/</span><a href="{{ url_for('host_edit', host_id=host.id) }}">{{ host.name }}</a><span class="sep">/</span>Delete{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div class="titles">
+    <h1>Delete {{ host.name }}</h1>
+    <p class="subtitle">This cannot be undone. Any router still configured with this name starts failing immediately.</p>
+  </div>
+</div>
+<div class="card">
+  <dl class="dl">
+    <dt>Hostname</dt><dd class="mono">{{ host.name }}</dd>
+    <dt>IPv4</dt><dd class="mono">{{ host.ipv4 or '—' }}</dd>
+    <dt>IPv6</dt><dd class="mono">{{ host.ipv6 or '—' }}</dd>
+    <dt>Tokens</dt><dd>{{ active_tokens }} active token(s) will be revoked</dd>
+  </dl>
+  <form method="post" action="{{ url_for('host_delete', host_id=host.id) }}" class="mt-24">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="field checkbox-field">
+      <input type="checkbox" name="confirm" value="yes" required class="checkbox-input">
+      <span class="small">I understand that this DNS entry and all of its tokens are deleted.</span>
+    </label>
+    <div class="form-actions mt-20">
+      <button type="submit" class="btn btn-danger">Delete entry</button>
+      <a class="btn btn-ghost" href="{{ url_for('host_edit', host_id=host.id) }}">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Token created · dnswisp{% endblock %}
+{% block breadcrumb %}<a href="{{ url_for('hosts') }}">DNS</a><span class="sep">/</span><a href="{{ url_for('host_tokens', host_id=host.id) }}">{{ host.name }}</a><span class="sep">/</span>New token{% endblock %}
+{% block content %}
+{% set router_url = update_base_url ~ '/nic/update?hostname=' ~ host.name ~ ('' if peer_ip_detection else '&myip=<ipaddr>') %}
+<div class="token-page">
+<div class="page-head">
+  <div class="titles">
+    <h1>Token created</h1>
+    <p class="subtitle">Copy the secret into your router or client now. It is shown only once and cannot be recovered.</p>
+  </div>
+</div>
+
+<p class="callout callout-warning">Leaving this page discards the secret. If you lose it, rotate the token to get a new one.</p>
+
+<div class="card mt-20">
+  <div class="card-head"><h2>Credentials</h2></div>
+  <dl class="dl">
+    <dt>Hostname</dt>
+    <dd><span class="mono">{{ host.name }}</span></dd>
+    <dt>Token ID (username)</dt>
+    <dd><span class="mono" id="token-id">{{ token_id }}</span></dd>
+    <dt>Secret (password)</dt>
+    <dd>
+      <div class="copy-row">
+        <span class="secret" id="token-secret">{{ secret }}</span>
+        <button type="button" class="btn btn-sm" data-copy="#token-secret">Copy</button>
+      </div>
+    </dd>
+  </dl>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <h2>Router URL</h2>
+    <span class="small muted">DynDNS2 compatible</span>
+  </div>
+  <div class="copy-row">
+    <pre class="code-block"><code id="router-url">{{ router_url }}</code></pre>
+    <button type="button" class="btn btn-sm" data-copy="#router-url">Copy</button>
+  </div>
+  <dl class="dl mt-18">
+    <dt>Update URL</dt>
+    <dd class="mono">{{ router_url }}</dd>
+    <dt>Address source</dt>
+    <dd>{% if peer_ip_detection %}source IP of the request{% else %}explicit <span class="mono">myip</span> (router placeholder){% endif %}</dd>
+    <dt>Domain</dt>
+    <dd class="mono">{{ host.name }}</dd>
+    <dt>Username</dt>
+    <dd class="mono">{{ token_id }}</dd>
+    <dt>Password</dt>
+    <dd class="mono">the secret shown above</dd>
+  </dl>
+  {% if peer_ip_detection %}
+  <p class="hint mt-14">This URL is enough. dnswisp uses the source address of the router's request, so no <span class="mono">myip</span> placeholder is needed. If the update service sits behind a trusted reverse proxy, configure its proxy IPs in the listener configuration.</p>
+  {% else %}
+  <p class="hint mt-14">Routers that cannot fill in <span class="mono">&lt;ipaddr&gt;</span> can use source-IP detection instead: enable <strong>Use the connection source IP</strong> in <a href="{{ url_for('settings') }}">Settings</a> and remove the <span class="mono">&amp;myip=…</span> part.</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <div class="card-head"><h2>Command line</h2></div>
+  <p class="small muted mb-10">DynDNS2 update with the token as HTTP Basic credentials:</p>
+  <div class="copy-row">
+    <pre class="code-block"><code id="curl-nic">curl -fsS -u '{{ token_id }}:{{ secret }}' '{{ router_url }}'</code></pre>
+    <button type="button" class="btn btn-sm" data-copy="#curl-nic">Copy</button>
+  </div>
+  <p class="small muted json-example-caption">JSON update with a bearer token, both address families in one atomic request:</p>
+  <div class="copy-row">
+    <pre class="code-block"><code id="curl-json">curl -fsS -X POST '{{ update_base_url }}/api/v1/update' \
+  -H 'Authorization: Bearer {{ token_id }}.{{ secret }}' \
+  -H 'Content-Type: application/json' \
+  -d '{"hostname":"{{ host.name }}","ipv4":"192.0.2.42","ipv6":"2001:db8::42"}'</code></pre>
+    <button type="button" class="btn btn-sm" data-copy="#curl-json">Copy</button>
+  </div>
+</div>
+
+<div class="form-actions mt-24">
+  <a class="btn btn-primary" href="{{ url_for('host_tokens', host_id=host.id) }}">Done</a>
+  <a class="btn btn-ghost" href="{{ url_for('hosts') }}">Back to hosts</a>
+</div>
+</div>
+{% endblock %}

@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Settings · dnswisp{% endblock %}
+{% block breadcrumb %}Settings{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div class="titles">
+    <h1>Settings</h1>
+    <p class="subtitle">Runtime options for router and client updates. Changes are effective immediately; no restart is required.</p>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head"><h2>Update endpoint</h2><span class="small muted">DynDNS2 and JSON</span></div>
+  {% if errors.get('update_bind') %}<p class="flash flash-error mb-18" role="alert">{{ errors.get('update_bind') }}</p>{% endif %}
+  <form class="form" method="post" action="{{ url_for('settings_save') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="field{% if errors.get('update_bind') %} invalid{% endif %}">
+      <label for="update_bind">Update listener bind address</label>
+      <input id="update_bind" name="update_bind" type="text" value="{{ values.update_bind }}" inputmode="text" spellcheck="false" class="mono" placeholder="127.0.0.1"{% if errors.get('update_bind') %} aria-invalid="true" aria-describedby="update-bind-error"{% endif %}>
+      <p class="hint">The exact IP address the update HTTP listener binds to, for example <span class="mono">127.0.0.1</span>, <span class="mono">0.0.0.0</span> or a concrete external address. The port stays <span class="mono">{{ update_listener_port }}</span>. A bind change is applied immediately; an address that cannot be bound is rejected and the previous listener remains active.</p>
+      {% if errors.get('update_bind') %}<p class="error-text" id="update-bind-error">{{ errors.get('update_bind') }}</p>{% endif %}
+    </div>
+    {% if not update_bind_is_loopback %}
+    <div class="callout callout-warning small">
+      <span>The update listener is reachable beyond loopback. If <span class="mono">require_https</span> is not enforced, updates use plain HTTP. Restrict the port with a firewall or reverse proxy if that is not intentional.</span>
+    </div>
+    {% endif %}
+    <div class="field">
+      <label class="checkbox-field">
+        <input class="checkbox-input" type="checkbox" name="allow_peer_ip_detection"{% if values.allow_peer_ip_detection %} checked{% endif %}>
+        <span>Use the connection source IP when <span class="mono">myip</span> is omitted</span>
+      </label>
+      <p class="hint">Recommended for routers: <span class="mono">/nic/update?hostname=router.example.com</span> is enough. dnswisp uses the source address of the request, or the trusted proxy's forwarded address. A router cannot set <span class="mono">&lt;ipaddr&gt;</span> itself.</p>
+    </div>
+    <div class="field">
+      <label class="checkbox-field">
+        <input class="checkbox-input" type="checkbox" name="allow_private_addresses"{% if values.allow_private_addresses %} checked{% endif %}>
+        <span>Accept private and ULA addresses</span>
+      </label>
+      <p class="hint">Only enable this for a private or split-horizon DNS setup. It lets update clients publish RFC 1918 or ULA addresses; public DNS normally must not contain them. Link-local and loopback addresses stay blocked.</p>
+    </div>
+    <div class="callout small">
+      <span>Current example: <span class="mono">{{ update_base_url }}/nic/update?hostname=router.example.com{% if not peer_ip_detection %}&amp;myip=&lt;ipaddr&gt;{% endif %}</span></span>
+    </div>
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">Save settings</button>
+      <a class="btn btn-ghost" href="{{ url_for('info') }}">System info</a>
+      <a class="btn btn-ghost" href="{{ url_for('docs') }}">URL docs</a>
+    </div>
+  </form>
+</div>
+
+<div class="card mt-20">
+  <div class="card-head"><h2>Fixed server configuration</h2><span class="small muted">read-only</span></div>
+  <dl class="kv">
+    <dt>Update listener</dt><dd class="mono">{{ update_listener }}</dd>
+    <dt>Allowed Host authorities</dt><dd class="mono">{{ update_allowed_hosts }}</dd>
+    <dt>HTTPS required</dt><dd>{{ 'yes (via trusted proxy)' if update_require_https else 'no (plain HTTP or proxy)' }}</dd>
+    <dt>Trusted proxy IPs</dt><dd class="mono">{{ update_trusted_proxies or 'none' }}</dd>
+    <dt>Bind address source</dt><dd>{{ 'stored override' if runtime.update_bind_is_custom else 'configuration default' }}</dd>
+  </dl>
+  <p class="hint mt-14">The listener bind can be changed above. TLS, port and Host-authority policy live in <span class="mono">config.toml</span> and require a restart. See <a href="{{ url_for('docs') }}">URL docs</a> for exact endpoint paths and examples.</p>
+</div>
+
+{% if update_bind_is_loopback %}
+<div class="callout small mt-18">
+  <span>The update listener is loopback-only. Put an HTTPS reverse proxy or a restricted port forward in front of it before a router can reach it; do not expose the admin listener.</span>
+</div>
+{% endif %}
+{% endblock %}

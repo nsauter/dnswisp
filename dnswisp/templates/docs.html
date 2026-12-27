@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}URL docs · dnswisp{% endblock %}
+{% block breadcrumb %}<a href="{{ url_for('info') }}">Info</a><span class="sep">/</span>URL docs{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div class="titles">
+    <h1>Update URL docs</h1>
+    <p class="subtitle">The public update listener exposes exactly four endpoints. Admin and static routes are never available on it.</p>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head"><h2>Base URL</h2><span class="small muted">current listener</span></div>
+  <dl class="kv">
+    <dt>Listener</dt><dd class="mono">{{ update_base_url }}</dd>
+    <dt>Bind address</dt><dd class="mono">{{ runtime.update_bind }}:{{ update_listener_port }}</dd>
+    <dt>Public authority</dt><dd class="mono">{{ update_public_authority }}</dd>
+    <dt>HTTPS</dt><dd>{{ 'required through a trusted proxy' if update_require_https else 'not enforced (plain HTTP is possible)' }}</dd>
+  </dl>
+  <p class="hint mt-14">With a wildcard bind (<span class="mono">0.0.0.0</span> or <span class="mono">::</span>) the first non-loopback configured allowed update authority is used for examples. A concrete bind uses its own IP.</p>
+</div>
+
+<div class="card">
+  <div class="card-head"><h2>DynDNS2 update</h2><span class="mono small">GET /nic/update</span></div>
+  <dl class="kv">
+    <dt>Authentication</dt><dd>HTTP Basic: username = token ID, password = token secret</dd>
+    <dt>Query parameters</dt><dd><span class="mono">hostname</span> (required), <span class="mono">myip</span>, <span class="mono">myipv6</span></dd>
+    <dt>Address source</dt><dd>{% if peer_ip_detection %}source IP of the request when <span class="mono">myip</span> is omitted or contains a literal placeholder{% else %}the <span class="mono">myip</span>/<span class="mono">myipv6</span> parameters; source-IP mode is disabled{% endif %}</dd>
+  </dl>
+  <p class="small muted mt-14">A hostname must match the token's host. One A and one AAAA family are supported. A missing family is left unchanged. With source-IP mode on, an empty or literal <span class="mono">&lt;ipaddr&gt;</span>/<span class="mono">%ip%</span> value falls back to the connection address.</p>
+  <div class="copy-row mt-14">
+    <pre class="code-block"><code id="docs-nic">curl -fsS -u 'TOKEN_ID:TOKEN_SECRET' '{{ update_base_url }}/nic/update?hostname=router.example.com{% if not peer_ip_detection %}&amp;myip=192.0.2.42{% endif %}'</code></pre>
+    <button type="button" class="btn btn-sm" data-copy="#docs-nic">Copy</button>
+  </div>
+  <table class="table mt-18">
+    <thead><tr><th scope="col">Response</th><th scope="col">HTTP</th><th scope="col">Meaning</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">good &lt;ip&gt; [&lt;ip6&gt;]</td><td>200</td><td>at least one address changed</td></tr>
+      <tr><td class="mono">nochg &lt;ip&gt; [&lt;ip6&gt;]</td><td>200</td><td>nothing changed</td></tr>
+      <tr><td class="mono">badauth</td><td>401</td><td>unknown, revoked or wrong credentials</td></tr>
+      <tr><td class="mono">nohost</td><td>404</td><td>hostname is not this token's host</td></tr>
+      <tr><td class="mono">notfqdn / badagent</td><td>400</td><td>invalid hostname or parameters</td></tr>
+      <tr><td class="mono">abuse</td><td>429</td><td>rate limited</td></tr>
+      <tr><td class="mono">911</td><td>503</td><td>temporary update failure</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="card">
+  <div class="card-head"><h2>JSON host update</h2><span class="mono small">POST /api/v1/update</span></div>
+  <p class="small muted">Bearer token. Supply <span class="mono">ipv4</span> and/or <span class="mono">ipv6</span>; omitted fields stay unchanged, an explicit <span class="mono">null</span> clears a family.</p>
+  <div class="copy-row mt-14">
+    <pre class="code-block"><code id="docs-json">curl -fsS -X POST '{{ update_base_url }}/api/v1/update' \\
+  -H 'Authorization: Bearer TOKEN_ID.TOKEN_SECRET' \\
+  -H 'Content-Type: application/json' \\
+  -d '{"hostname":"router.example.com","ipv4":"192.0.2.42","ipv6":"2001:db8::42"}'</code></pre>
+    <button type="button" class="btn btn-sm" data-copy="#docs-json">Copy</button>
+  </div>
+  <p class="hint mt-14">When source-IP detection is enabled, both address fields may be omitted and the connection address is used.</p>
+</div>
+
+<div class="card">
+  <div class="card-head"><h2>JSON record update</h2><span class="mono small">POST /api/v1/record</span></div>
+  <p class="small muted">A record token replaces only the values of its static RRset. The owner name, type, TTL and zone are fixed.</p>
+  <div class="copy-row mt-14">
+    <pre class="code-block"><code id="docs-record">curl -fsS -X POST '{{ update_base_url }}/api/v1/record' \\
+  -H 'Authorization: Bearer TOKEN_ID.TOKEN_SECRET' \\
+  -H 'Content-Type: application/json' \\
+  -d '{"values":["10 mail1.example.com.","20 mail2.example.com."]}'</code></pre>
+    <button type="button" class="btn btn-sm" data-copy="#docs-record">Copy</button>
+  </div>
+  <p class="hint mt-14">Use a record token here. Host tokens are rejected by this endpoint, and record tokens are rejected by DynDNS2 and <span class="mono">/api/v1/update</span>.</p>
+</div>
+
+<div class="card">
+  <div class="card-head"><h2>Host status</h2><span class="mono small">GET /api/v1/status</span></div>
+  <p class="small muted">Returns the current addresses and the last check-in/change timestamps for the host belonging to the token. A no-op update still moves <span class="mono">last_checkin</span>; <span class="mono">last_change</span> moves only when an address changes.</p>
+  <div class="copy-row mt-14">
+    <pre class="code-block"><code id="docs-status">curl -fsS '{{ update_base_url }}/api/v1/status' \\
+  -H 'Authorization: Bearer TOKEN_ID.TOKEN_SECRET'</code></pre>
+    <button type="button" class="btn btn-sm" data-copy="#docs-status">Copy</button>
+  </div>
+  <pre class="code-block mt-14"><code>{"status":"ok","hostname":"router.example.com","ipv4":"192.0.2.42","ipv6":null,"last_checkin":"2026-12-27T13:33:00+00:00","last_change":"2026-12-27T13:30:00+00:00"}</code></pre>
+</div>
+{% endblock %}

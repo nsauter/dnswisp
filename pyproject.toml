@@ -1,0 +1,78 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dnswisp"
+version = "1.0.0"
+description = "Dead simple self-hosted authoritative Dynamic DNS"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "LicenseRef-Free-For-All-Except-Anthropic"
+license-files = ["LICENSE"]
+authors = [{ name = "dnswisp contributors" }]
+keywords = ["dns", "dyndns", "dynamic-dns", "authoritative", "self-hosted"]
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Environment :: No Input/Output (Daemon)",
+  "Framework :: Flask",
+  "Intended Audience :: System Administrators",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Internet :: Name Service (DNS)",
+  "Topic :: System :: Systems Administration",
+]
+dependencies = [
+  "Flask>=3.1,<4",
+  "Jinja2>=3.1,<4",
+  "waitress>=3.0,<4",
+  "dnspython>=2.7,<3",
+  "argon2-cffi>=23.1,<26",
+  "Flask-WTF>=1.2,<2",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8,<10",
+  "ruff>=0.11",
+  "pip-audit>=2.9",
+  "pyinstaller>=6.11",
+]
+
+[project.scripts]
+dnswisp = "dnswisp.__main__:main"
+
+[project.urls]
+Homepage = "https://github.com/nsauter/dnswisp"
+
+[tool.setuptools]
+packages = ["dnswisp", "dnswisp.templates", "dnswisp.static"]
+
+[tool.setuptools.package-data]
+dnswisp = ["templates/*.html", "static/*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["dnswisp", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "S", "C4", "RUF"]
+ignore = ["RUF012"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "S104", "S105", "S106", "S107", "S311", "S603", "RUF059"]
+"benchmarks/*" = ["S101", "S603", "S607"]
+"packaging/smoke.py" = ["S105", "S310", "S603"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["dnswisp"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra"
+filterwarnings = ["error::DeprecationWarning:dnswisp.*"]
