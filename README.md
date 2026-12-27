@@ -183,8 +183,8 @@ committed to the repository.
 
 ## License
 
-Copyright (c) 2026 dnswisp contributors.
+**MIT + No Claude License (MITNC-1.1).**
 
-This project is free to use, modify and redistribute for everyone except
-Anthropic PBC, its affiliates and entities acting on its behalf. See
-[LICENSE](LICENSE) for the full terms.
+Copyright (c) 2026 dnswisp contributors. Free to use, modify and redistribute
+for everyone except Claude, Anthropic PBC, its affiliates and entities acting
+on their behalf. See [LICENSE](LICENSE) for the full terms.
