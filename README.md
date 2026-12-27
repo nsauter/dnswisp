@@ -45,28 +45,42 @@ UDP/TCP :53                 public update API :8081            admin UI :8080
 
 ## Quick start
 
-Requirements: Python 3.11–3.13, a reachable TCP/UDP port 53 and an HTTPS
-reverse proxy for public updates.
+The release binary is self-contained; you do not need Python on the server.
+You need a Linux host with a reachable TCP/UDP port 53, plus an HTTPS reverse
+proxy for public updates.
 
 ```sh
-git clone git@github.com:nsauter/dnswisp.git
-cd dnswisp
+# 1. Download the latest release for your architecture.
+#    Use dnswisp-linux-arm64 on an ARM server.
+curl -fL -o dnswisp \
+  https://github.com/nsauter/dnswisp/releases/latest/download/dnswisp-linux-amd64
+sudo install -m 0755 dnswisp /usr/local/bin/dnswisp
 
-python3 -m venv .venv
-.venv/bin/pip install -r requirements.lock
-.venv/bin/pip install --no-deps -e .
+# 2. Fetch the example config and systemd unit.
+curl -fL -o /tmp/dnswisp.service \
+  https://raw.githubusercontent.com/nsauter/dnswisp/main/packaging/dnswisp.service
+curl -fL -o /tmp/config.example.toml \
+  https://raw.githubusercontent.com/nsauter/dnswisp/main/config.example.toml
 
-# Create a configuration from the example and adjust paths/authorities.
-sudo install -d -m 0750 /etc/dnswisp
-sudo install -m 0640 config.example.toml /etc/dnswisp/config.toml
+# 3. Create the service account and configuration.
+sudo useradd --system --home /var/lib/dnswisp \
+  --shell /usr/sbin/nologin dnswisp
+sudo install -d -o dnswisp -g dnswisp -m 0700 /var/lib/dnswisp
+sudo install -d -o root -g dnswisp -m 0750 /etc/dnswisp
+sudo install -o root -g dnswisp -m 0640 /tmp/config.example.toml \
+  /etc/dnswisp/config.toml
 sudo editor /etc/dnswisp/config.toml
 
-# Initialize database and session secret, then create the first admin.
-.venv/bin/dnswisp --config /etc/dnswisp/config.toml init
-.venv/bin/dnswisp --config /etc/dnswisp/config.toml admin create
+# 4. Initialize the database, session secret and first administrator.
+sudo -u dnswisp dnswisp --config /etc/dnswisp/config.toml init
+sudo -u dnswisp dnswisp --config /etc/dnswisp/config.toml admin create
 
-# Run DNS, update API and admin UI in one process.
-sudo .venv/bin/dnswisp --config /etc/dnswisp/config.toml serve
+# 5. Install the systemd service.
+sudo install -m 0644 /tmp/dnswisp.service \
+  /etc/systemd/system/dnswisp.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now dnswisp
+sudo systemctl status dnswisp
 ```
 
 The admin UI defaults to `127.0.0.1:8080`. For remote access, use an SSH
@@ -75,6 +89,17 @@ tunnel rather than exposing it:
 ```sh
 ssh -L 8080:127.0.0.1:8080 user@server.example.com
 # Open http://127.0.0.1:8080
+```
+
+### Building from source
+
+For development, use Python 3.11–3.13:
+
+```sh
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.lock -r requirements-dev.lock
+.venv/bin/pip install --no-deps -e .
+.venv/bin/pytest -q
 ```
 
 Create a zone, add a host and create a token from the host page. The token is
