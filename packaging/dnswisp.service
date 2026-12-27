@@ -1,4 +1,4 @@
-# Hardened systemd example for a pip-installed dnswisp.
+# Hardened systemd example for the dnswisp release binary.
 # Adjust paths and the user; do not run the service as root.
 #
 #   useradd --system --home /var/lib/dnswisp --shell /usr/sbin/nologin dnswisp
