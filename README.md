@@ -62,11 +62,11 @@ sudo install -m 0640 config.example.toml /etc/dnswisp/config.toml
 sudo editor /etc/dnswisp/config.toml
 
 # Initialize database and session secret, then create the first admin.
-dnswisp --config /etc/dnswisp/config.toml init
-dnswisp --config /etc/dnswisp/config.toml admin create
+.venv/bin/dnswisp --config /etc/dnswisp/config.toml init
+.venv/bin/dnswisp --config /etc/dnswisp/config.toml admin create
 
 # Run DNS, update API and admin UI in one process.
-sudo dnswisp --config /etc/dnswisp/config.toml serve
+sudo .venv/bin/dnswisp --config /etc/dnswisp/config.toml serve
 ```
 
 The admin UI defaults to `127.0.0.1:8080`. For remote access, use an SSH
